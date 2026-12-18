@@ -85,7 +85,7 @@
       font-size: 0.85rem;
     }
 
-    /* two big buttons */
+    /* the big buttons */
     .home { padding-top: 3rem; display: flex; flex-direction: column; align-items: center; gap: 1.75rem; }
     .home h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -112,6 +112,7 @@
       transition: transform 0.12s ease;
     }
     .play { --v1: #e98aa6; --v2: #f8d4df; --v3: #7a4b3a; }
+    .keys { --v1: #dba52c; --v2: #fdeebb; --v3: #6b4a12; }
     .sign-in { --v1: #2a9fd0; --v2: #d4f1fa; --v3: #0f3a57; }
     .big:hover { transform: translateY(-2px); }
     .big:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--v1); }
@@ -166,6 +167,7 @@
   <main class="page home">
     <h1>Good Music Games</h1>
     <a class="big play" href="note-catcher.html">play notecatcher</a>
+    <a class="big keys" href="keyboard.html">play keyboard</a>
     <button class="big sign-in" id="sign-in" type="button" aria-expanded="false" aria-controls="password-form">student sign-in</button>
     <form class="password" id="password-form" hidden>
       <label for="password">password</label>
