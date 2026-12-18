@@ -535,7 +535,7 @@
     .named:not(.c) { animation: name-fade 0.5s linear both; }
     @keyframes name-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
     .wk span.named { color: #2b2b3a; }
-    .wk.wrong span.named, .wk.yay span.named { color: #fff; }
+    .wk.wrong span.named, .wk.yay span.named, .wk.lit span.named { color: #fff; }
     .bk .named { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 0.95rem; font-weight: 600; color: #fff; }
 
     .wk, .bk {
@@ -589,6 +589,7 @@
     /* right answers flash green; wrong ones stay red until the note is caught */
     .yay { animation: yay 0.45s ease; background: #6fd68a !important; border-color: #3fae5f !important; color: #fff !important; }
     .wk.yay, .bk.yay { animation: none; }   /* piano keys only turn green, so the letter on them is easy to read */
+    .wk.lit { background: #6fd68a !important; border-color: #3fae5f !important; }   /* tapped in the talking bubble */
     .letter.yay { box-shadow: 0 4px 0 #3fae5f !important; }
     .nope { animation: nope 0.4s ease; }
     .wrong { background: #ff8c8c !important; border-color: #e04848 !important; color: #fff !important; }
@@ -826,7 +827,10 @@
             <button class="big round" type="button" id="start" aria-label="Play" title="play">▶</button>
           </div>
           <div class="overlay" id="pause-layer" hidden>
-            <button class="big round" type="button" id="resume" aria-label="Keep going" title="keep going">▶</button>
+            <div class="card-buttons">
+              <button class="big round" type="button" id="resume" aria-label="Keep going" title="keep going">▶</button>
+              <button class="big round soft" type="button" id="start-over" aria-label="Restart" title="restart">↺</button>
+            </div>
           </div>
           <div class="overlay" id="restart-layer" hidden>
             <div class="win-card">
@@ -2428,6 +2432,12 @@
   // it opens the level, and help! brings it back (unless the level uses the sayings for help)
   const bubbleUp = () => S.noteBubble && !!(G.demo ? G.demo.card : !G.started);
   let bub = null, bubT0 = 0, bubWas = '';
+  // a warning under the sayings if a letter comes up in more than one octave (the piano wants the exact key)
+  const CAUTION = '⚠️ Caution! You must get the correct octave';
+  const octavesMatter = () => {
+    const steps = new Set(pool().map(n => n.step));
+    return S.mode === 'piano' && new Set([...steps].map(n => n % 7)).size < steps.size;
+  };
 
   function placeBubble() {
     if (!S.noteBubble) return;
@@ -2447,12 +2457,20 @@
     // levels with the sayings for help have them above the staff too
     const sayings = !S.sayings ? [] : clefs().flatMap(c => [
       { label: 'lines', words: mnemoWords(c + 'Lines') }, { label: 'spaces', words: mnemoWords(c + 'Spaces') }]);
-    const fz = roomy ? 19 : 14, sayH = sayings.length ? sayings.length * fz * 1.35 + fz * 0.7 : 0;
+    let fz = roomy ? 19 : 14;
+    const caution = sayings.length > 0 && octavesMatter();
+    // with a warning to fit in too, the lines and spaces go side by side if there's room, which leaves the staff bigger
+    ctx.font = `600 ${fz}px Fredoka, sans-serif`;
+    let beside = ctx.measureText(sayings.map(it => `${it.label} ${it.words.join(' ')}`).join(' ')).width + fz * 4.5;
+    const oneRow = caution && sayings.length === 2 && roomy && beside * 0.85 <= roomW;
+    if (oneRow && beside > roomW) { fz *= roomW / beside; beside = roomW; }
+    const sayRows = oneRow ? 1 : sayings.length;
+    const sayH = sayRows ? sayRows * fz * 1.35 + fz * 0.7 + (caution ? fz * 1.75 : 0) : 0;
     const sp = Math.min(34, roomW / width(tight), (roomH - sayH) / (down - up));
-    const gap = Math.max(tight, Math.min(two ? 3.6 : 2.5, (roomW / sp - 5) / cols.length));   // spread out if there's room
-    const w = width(gap) * sp, h = (down - up) * sp + sayH;
+    const gap = Math.max(tight, Math.min(two ? 3.6 : 2.5, (roomW / sp - 5) / cols.length), oneRow ? (beside / sp - 5) / cols.length : 0);   // spread out if there's room
+    const w = Math.max(width(gap) * sp, oneRow ? beside : 0), h = (down - up) * sp + sayH;
     const x = (W - (col + w + (roomy ? btn + 34 : 0))) / 2 + col, y = y0 + (roomH - h) / 2;
-    bub = { x, y, w, h, sp, sayings, fz, sayH, cols, gap, top0, yIn, up, fr, fx: x - col * 0.56, fy: roomy ? y + h * 0.62 : y + h * 0.3 };
+    bub = { x, y, w, h, sp, sayings, sayRows, oneRow, caution, fz, sayH, cols, gap, top0, yIn, up, fr, fx: x - col * 0.56, fy: roomy ? y + h * 0.62 : y + h * 0.3 };
     const go = $('#start');
     go.style.position = 'absolute';
     go.style.left = `${roomy ? x + w + 34 : bub.fx - btn / 2}px`;
@@ -2487,13 +2505,13 @@
     if (clefs().length > 1) { ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, top + 12 * sp); ctx.stroke(); }
     // the notes, low to high
     bub.cols.forEach((n, i) => {
-      const nx = x + (4.1 + (i + 0.5) * bub.gap) * sp, ny = top + bub.yIn(n) * sp;
+      const { x: nx, y: ny } = noteSpot(n, i);
       const b = BOTTOM[n.clef];
       ctx.beginPath();
       for (let L = b - 2; L >= n.step; L -= 2) { const ly = top + bub.yIn({ clef: n.clef, step: L }) * sp; ctx.moveTo(nx - sp, ly); ctx.lineTo(nx + sp, ly); }
       for (let L = b + 10; L <= n.step; L += 2) { const ly = top + bub.yIn({ clef: n.clef, step: L }) * sp; ctx.moveTo(nx - sp, ly); ctx.lineTo(nx + sp, ly); }
       ctx.stroke();
-      ctx.fillStyle = INK;
+      ctx.fillStyle = n === lit ? '#2f9e50' : INK;
       ctx.beginPath(); ctx.ellipse(nx, ny, sp * 0.72, sp * 0.54, -0.32, 0, Math.PI * 2); ctx.fill();
       ctx.font = `600 ${sp * (sp < 18 ? 1 : 0.86)}px Fredoka, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2503,6 +2521,39 @@
     drawFriend(fx, fy + Math.sin(t * 2.4) * fr * 0.08, fr / (s * 0.68), t, 'happy');
     ctx.restore();
   }
+
+  // tap a note in the bubble and its key lights up, with its name
+  const noteSpot = (n, i) => ({ x: bub.x + (4.1 + (i + 0.5) * bub.gap) * bub.sp, y: bub.y + bub.sayH + (bub.yIn(n) - bub.up) * bub.sp });
+  function noteAt(e) {
+    if (!bub || !bubbleUp()) return null;
+    let best = null, near = Math.max(24, bub.sp * 1.3);
+    bub.cols.forEach((n, i) => {
+      const at = noteSpot(n, i), d = Math.hypot(e.offsetX - at.x, e.offsetY - at.y);
+      if (d < near) { near = d; best = n; }
+    });
+    return best;
+  }
+  let lit = null, litTimer = 0;   // the note that's lit up
+  function unlight() {
+    clearTimeout(litTimer);
+    lit = null;
+    answers.querySelector('.wk.lit')?.classList.remove('lit');
+  }
+  canvas.addEventListener('pointermove', e => { canvas.style.cursor = noteAt(e) ? 'pointer' : ''; });
+  canvas.addEventListener('click', e => {
+    const n = noteAt(e), key = n && answers.querySelector(`.wk[data-step="${n.step}"]`);
+    if (!key) return;
+    unlight();
+    lit = n;
+    key.classList.add('lit');
+    nameKey(key, 1500);
+    litTimer = setTimeout(unlight, 1500);
+    // on a phone, slide the keyboard along if that key is out of sight
+    const sc = answers.querySelector('.piano-scroll');
+    if (key.offsetLeft < sc.scrollLeft || key.offsetLeft + key.offsetWidth > sc.scrollLeft + sc.clientWidth) {
+      sc.scrollTo({ left: key.offsetLeft + key.offsetWidth / 2 - sc.clientWidth / 2, behavior: 'smooth' });
+    }
+  });
 
   // the sayings at the top of the bubble, with the note names picked out in colour
   function drawSayings(left, right, y) {
@@ -2514,21 +2565,37 @@
       font(size * 0.8, 500); const label = Math.max(...bub.sayings.map(it => ctx.measureText(it.label).width)) + size * 0.6;
       font(size); return [label, label + Math.max(...bub.sayings.map(it => ctx.measureText(line(it)).width))];
     };
-    const size = bub.fz * Math.min(1, (right - left) / widest(bub.fz)[1]);
-    const [label, all] = widest(size), x0 = (left + right - all) / 2;
+    const size = bub.oneRow ? bub.fz : bub.fz * Math.min(1, (right - left) / widest(bub.fz)[1]);
+    const [label, all] = widest(size);
+    let x0 = (left + right - all) / 2;
+    // side by side, each label sits right before its own words
+    const wide = it => { font(size * 0.8, 500); const l = ctx.measureText(it.label).width + size * 0.6; font(size); return [l, l + ctx.measureText(line(it)).width]; };
+    const apart = size * 1.8;
+    if (bub.oneRow) x0 = (left + right - bub.sayings.reduce((sum, it) => sum + wide(it)[1], apart)) / 2;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     bub.sayings.forEach((it, i) => {
-      const ty = y + bub.fz * (1.2 + i * 1.35);
+      const ty = y + bub.fz * (1.2 + (bub.oneRow ? 0 : i * 1.35)), [own, both] = wide(it);
       font(size * 0.8, 500); ctx.fillStyle = '#8a8290'; ctx.fillText(it.label, x0, ty);
       font(size);
-      let x = x0 + label;
+      let x = x0 + (bub.oneRow ? own : label);
       const space = ctx.measureText(' ').width;
       for (const w of it.words) {
         ctx.fillStyle = '#2b2b3a'; ctx.fillText(w, x, ty);
         ctx.fillStyle = V.night ? '#c27a00' : V.text; ctx.fillText(w[0], x, ty);
         x += ctx.measureText(w).width + space;
       }
+      if (bub.oneRow) x0 += both + apart;
     });
+    if (!bub.caution) return;
+    let cz = bub.fz * 0.9;
+    font(cz);
+    const room = right - left - cz * 1.4, long = ctx.measureText(CAUTION).width;
+    if (long > room) { cz *= room / long; font(cz); }
+    const cw = ctx.measureText(CAUTION).width + cz * 1.4, cy = y + bub.fz * (1.45 + bub.sayRows * 1.35);
+    ctx.fillStyle = '#ffefb0';
+    roundRect((left + right - cw) / 2, cy - bub.fz * 0.75, cw, bub.fz * 1.5, bub.fz * 0.75); ctx.fill();
+    ctx.fillStyle = '#5c3d00'; ctx.textAlign = 'center';
+    ctx.fillText(CAUTION, (left + right) / 2, cy + cz * 0.06);
   }
 
   // where each hop lands: spread across the staff, left to right, rising as it goes
@@ -2886,7 +2953,7 @@
   }
 
   // levels with nameOnPress: a key flashes its letter name when it's pressed
-  function nameKey(b) {
+  function nameKey(b, ms = 500) {
     if (!S.nameOnPress || S.labels || !b || !b.matches('.wk, .bk')) return;
     const c = b.querySelector('.c');   // the Cs already have a small name; it just grows for a moment
     if (c) c.classList.add('named');
@@ -2894,13 +2961,14 @@
       b.querySelector('.named')?.remove();   // pressed again: start over
       const name = document.createElement('span');
       name.className = 'named';
+      name.style.animationDuration = `${ms}ms`;
       name.textContent = b.dataset.step ? letterOf(+b.dataset.step) : `${b.getAttribute('aria-label')[0]}♯`;
       b.append(name);
     }
     clearTimeout(b.nameTimer);
     b.nameTimer = setTimeout(() => {
       if (c) c.classList.remove('named'); else b.querySelector('.named')?.remove();
-    }, 500);   // gone as the key stops being green (see flash)
+    }, ms);   // gone as the key stops being green (see flash)
   }
 
   // on a phone, a long keyboard scrolls sideways: there, a key only counts once it's been tapped,
@@ -3267,6 +3335,7 @@
 
   function startGame() {
     initAudio();
+    unlight();
     G.started = true;
     G.count = 0;
     G.mistakes = 0;
@@ -3295,6 +3364,7 @@
   $('#start').addEventListener('click', () => { startGame(); blur(); });
   $('#resume').addEventListener('click', () => { pause(false); blur(); });
   $('#pause').addEventListener('click', () => { pause(!G.paused); blur(); });
+  $('#start-over').addEventListener('click', () => { newGame(); blur(); });
   $('#again').addEventListener('click', () => { newGame(); blur(); });
   $('#restart-yes').addEventListener('click', () => { newGame(); blur(); });
   $('#restart-no').addEventListener('click', () => { keepPlaying(); blur(); });
@@ -3442,7 +3512,7 @@
 
   // redraw the clefs once the music font arrives
   document.fonts.load('40px "Noto Music"', '𝄞𝄢').then(() => { trebleFit = null; centreClefIcons(); });
-  document.fonts.addEventListener('loadingdone', () => { trebleFit = null; });
+  document.fonts.addEventListener('loadingdone', () => { trebleFit = null; placeBubble(); });   // the bubble is sized from its words
 
   // ---------------------------------------------------------------------------
   // a real MIDI keyboard can answer too (in browsers that support Web MIDI)
