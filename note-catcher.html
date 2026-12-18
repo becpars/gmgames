@@ -2287,6 +2287,7 @@
     if (level) levelsDone[level] = true;   // opens the next one
     save();
     if (level && player) {   // sparkles and a title, once every level is done
+      Players.levelDone(player);
       $('#who img').src = Players.avatar(player);
       $('#who .name').textContent = Players.name(player);
     }

@@ -576,6 +576,15 @@ window.Avatars = (() => {
       + `<path class="core" ${delay} fill="#ffe88f" d="M${x} ${y}h1v1h-1z"/>`;
   }).join('');
 
+  // little music notes floating up from the headphones, one side and then the other, a pixel at a time.
+  // Like the stars, they just stay put without animations.
+  const NOTE = ['.nn', '.n.', 'nn.', 'nn.'];
+  const NOTES = [[-3, 4, '#f272b6', 0], [24, 3, '#a070ee', 0.9], [-4, 0, '#ffb52e', 1.8], [25, 7, '#2fbfae', 2.7]];   // x, y, colour, when it starts
+  const FLOAT = `<style>@media(prefers-reduced-motion:no-preference){.note{animation:n 3.6s steps(1) infinite both}}
+    @keyframes n{0%{opacity:1;transform:translateY(3px)}12%{opacity:1;transform:translateY(2px)}24%{opacity:1;transform:translateY(1px)}36%{opacity:1;transform:none}52%{opacity:0}100%{opacity:0}}</style>`;
+  const musicNotes = () => FLOAT + NOTES.map(([x, y, color, wait]) =>
+    `<g class="note" style="animation-delay:${(wait - 3.6).toFixed(1)}s">${paint(NOTE, { n: color }, x, y)}</g>`).join('');
+
   // an animal in its outfit, and sparkling if it's earned that
   function picture(animal, wearing = [], sparkling = false) {
     const a = ANIMALS[animal], on = wearing.filter(i => ITEMS[i]);
@@ -586,6 +595,7 @@ window.Avatars = (() => {
       ...behind.map(i => paintItem(ITEMS[i])),
       at(a.tail), paint(mirror(a.half), a.colors), at(a.mane),
       ...front.map(i => paintItem(ITEMS[i])),
+      on.includes('headphones') ? musicNotes() : '',
       sparkling ? sparkles() : '',
     ].join(''), [-ROOM, 0, SIZE + 2 * ROOM, SIZE]);
   }

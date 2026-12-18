@@ -1,0 +1,11 @@
+{
+  // To put changes online, from this folder: wrangler deploy
+  "name": "goodmusic-saves",
+  "main": "worker.js",
+  "compatibility_date": "2026-07-01",
+  "routes": [{ "pattern": "saves.goodmusic.games", "custom_domain": true }],
+  "workers_dev": false,
+  "vars": { "ALLOWED_ORIGINS": "https://goodmusic.games https://www.goodmusic.games" },
+  "d1_databases": [{ "binding": "DB", "database_name": "goodmusic-saves", "database_id": "c2062919-6b56-4340-86f0-213d267f70c9" }],
+  "observability": { "enabled": true }
+}

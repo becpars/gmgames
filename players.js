@@ -1,6 +1,7 @@
 // Who's playing? Shared by every page.
-// The choice lasts until the tab is closed. Each player's settings and scores
-// are saved separately, on this device only.
+// The choice lasts until the tab is closed. Each player's settings and scores are saved
+// separately on this device; their finished levels, outfit and animal are also saved online
+// (see "saved online", below), so those are the same on any device.
 //
 // The students' names aren't written anywhere on the site: they're scrambled with the sign-in
 // password (NAMES, below), and typing the password is what unscrambles them. So neither the names
@@ -26,21 +27,83 @@ window.Players = (() => {
     for (const p of list) Object.assign(p, names[p.id]);
     signedIn = true;
   }
-  try { useNames(sessionStorage.getItem('names') || 'x'); } catch (e) {}
+  try { if (sessionStorage.getItem('savesKey')) useNames(sessionStorage.getItem('names') || 'x'); } catch (e) {}
 
   // resolves to true if the password is right (capitals and spaces don't matter)
   async function signIn(password) {
     const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
     const word = new TextEncoder().encode(password.toLowerCase().replace(/\s+/g, ''));
-    const base = await crypto.subtle.importKey('raw', word, 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(NAMES.salt), iterations: 600000 },
-      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const base = await crypto.subtle.importKey('raw', word, 'PBKDF2', false, ['deriveBits']);
+    // the password makes two keys: one to unscramble the names, and one that opens the online saves
+    const keys = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(NAMES.salt), iterations: 600000 }, base, 512));
+    const key = await crypto.subtle.importKey('raw', keys.slice(0, 32), 'AES-GCM', false, ['decrypt']);
     let json;
     try { json = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(NAMES.iv) }, key, bytes(NAMES.data))); }
     catch (e) { return false; }   // wrong password
     useNames(json);
-    try { sessionStorage.setItem('names', json); } catch (e) {}
+    savesKey = [...keys.slice(32)].map(b => b.toString(16).padStart(2, '0')).join('');
+    try { sessionStorage.setItem('names', json); sessionStorage.setItem('savesKey', savesKey); } catch (e) {}
     return true;
+  }
+
+  // ---- saved online ----
+  // Everything is saved on this device first, so the games work even if the internet doesn't.
+  // Each change also goes into "unsent:<id>" until it has reached the online saves (saves/worker.js).
+  const SAVES = 'https://saves.goodmusic.games/saves';
+  let savesKey = null;
+  try { savesKey = sessionStorage.getItem('savesKey'); } catch (e) {}
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const doneLevels = p => { const done = (read(`notecatcher:${p.id}`) || {}).levelsDone || {}; return [1, 2, 3, 4, 5].filter(n => done[n]); };
+
+  async function ask(path, options = {}) {
+    const r = await fetch(SAVES + path, { ...options, headers: { Authorization: `Bearer ${savesKey}`, 'Content-Type': 'application/json' } });
+    if (!r.ok) throw new Error(`saves: ${r.status}`);
+    return r.json();
+  }
+  // note a change, and send it once they've stopped changing their mind
+  const timers = {};
+  function changed(p, change) {
+    if (!signedIn) return;
+    write(`unsent:${p.id}`, { ...read(`unsent:${p.id}`), ...change });
+    clearTimeout(timers[p.id]);
+    timers[p.id] = setTimeout(() => send(p).catch(() => {}), 600);
+  }
+  async function send(p) {
+    clearTimeout(timers[p.id]);
+    const body = localStorage.getItem(`unsent:${p.id}`);
+    if (!body || !savesKey) return;
+    await ask(`/${p.id}`, { method: 'PATCH', body, keepalive: true });
+    if (localStorage.getItem(`unsent:${p.id}`) === body) localStorage.removeItem(`unsent:${p.id}`);   // unless there's been another change since
+  }
+  addEventListener('pagehide', () => { for (const p of list) send(p).catch(() => {}); });
+
+  // send anything that hasn't gone yet, then bring this device up to date. False if the saves can't be reached.
+  async function sync() {
+    if (!savesKey) return false;
+    try {
+      let online = await ask(''), sent = false;
+      for (const p of list) {
+        const there = online[p.id] || { levels: [], outfit: null, animal: null }, unsent = read(`unsent:${p.id}`) || {};
+        // things from before this device was connected
+        if (doneLevels(p).some(n => !there.levels.includes(n))) unsent.levels = doneLevels(p);
+        if (there.outfit === null && read(`outfit:${p.id}`)) unsent.outfit ??= read(`outfit:${p.id}`);
+        if (there.animal === null && localStorage.getItem(`animal:${p.id}`)) unsent.animal ??= localStorage.getItem(`animal:${p.id}`);
+        if (Object.keys(unsent).length) { write(`unsent:${p.id}`, unsent); await send(p); sent = true; }
+      }
+      if (sent) online = await ask('');
+      for (const p of list) {
+        const there = online[p.id];
+        if (!there || localStorage.getItem(`unsent:${p.id}`)) continue;
+        if (there.levels.some(n => !doneLevels(p).includes(n))) {
+          const saved = read(`notecatcher:${p.id}`) || {};
+          write(`notecatcher:${p.id}`, { ...saved, levelsDone: { ...saved.levelsDone, ...Object.fromEntries(there.levels.map(n => [n, true])) } });
+        }
+        if (there.outfit) write(`outfit:${p.id}`, there.outfit);
+        if (there.animal) localStorage.setItem(`animal:${p.id}`, there.animal);
+      }
+      return true;
+    } catch (e) { return false; }
   }
 
   let chosen = null;
@@ -51,11 +114,13 @@ window.Players = (() => {
     list,
     signIn,
     signedIn: () => signedIn,
+    sync,
+    levelDone: p => changed(p, { levels: doneLevels(p) }),     // call this once the game has saved
     signOut() {
       signedIn = false;
       chosen = null;
       for (const p of list) p.name = p.title = '';
-      try { sessionStorage.removeItem('names'); sessionStorage.removeItem('player'); } catch (e) {}
+      try { savesKey = null; sessionStorage.removeItem('names'); sessionStorage.removeItem('savesKey'); sessionStorage.removeItem('player'); } catch (e) {}
     },
     current,                                                   // the player, or null in free play
     choose(id) {                                               // null means "ask again"
@@ -72,14 +137,18 @@ window.Players = (() => {
         return Array.isArray(on) ? on.filter(i => Avatars.ITEMS[i]) : [];
       } catch (e) { return []; }
     },
-    dress(p, outfit) { try { localStorage.setItem(`outfit:${p.id}`, JSON.stringify(outfit)); } catch (e) {} },
+    dress(p, outfit) {
+      if (JSON.stringify(outfit) === localStorage.getItem(`outfit:${p.id}`)) return;   // nothing new
+      write(`outfit:${p.id}`, outfit);
+      changed(p, { outfit });
+    },
     // which animal they are: their own from the list above, unless they've changed it
     animal(p) {
       let a = null;
       try { a = localStorage.getItem(`animal:${p.id}`); } catch (e) {}
       return Object.hasOwn(Avatars.ANIMALS, a || '') ? a : p.animal;
     },
-    become(p, animal) { try { localStorage.setItem(`animal:${p.id}`, animal); } catch (e) {} },
+    become(p, animal) { try { localStorage.setItem(`animal:${p.id}`, animal); } catch (e) {} changed(p, { animal }); },
     // their own animal, plus the ones that aren't anybody's
     animalChoices: p => Object.keys(Avatars.ANIMALS).filter(a => a === p.animal || !list.some(q => q.animal === a)),
     // won all five levels? Then their avatar sparkles and their name gets its title
