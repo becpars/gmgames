@@ -170,7 +170,7 @@
     <a class="big keys" href="keyboard.html">play keyboard</a>
     <button class="big sign-in" id="sign-in" type="button" aria-expanded="false" aria-controls="password-form">student sign-in</button>
     <form class="password" id="password-form" hidden>
-      <label for="password">password</label>
+      <label for="password" id="password-label">password</label>
       <div class="row">
         <input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
         <button id="go" type="submit">go</button>
@@ -194,7 +194,7 @@
     $('go').disabled = true;
     $('message').textContent = '';
     let ok = false, problem = "that's not it, try again!";
-    try { ok = await Players.signIn($('password').value); }
+    try { ok = await Players.signIn($('password').value, teaching()); }
     catch (err) { problem = "sign-in isn't working in this browser"; }
     $('go').disabled = false;
     if (ok) { location.href = 'profiles.html'; return; }
@@ -203,7 +203,14 @@
   });
   // coming back to this page signs out, so the next person needs the password too
   addEventListener('pageshow', () => { Players.signOut(); $('password').value = ''; $('message').textContent = ''; });
-  if (location.hash === '#sign-in') open();
+  // goodmusic.games/teacher comes here as #teacher: same password, but nothing gets saved (see players.js)
+  const teaching = () => location.hash === '#teacher';
+  const arrive = () => {
+    $('password-label').textContent = teaching() ? 'teacher mode (same password)' : 'password';
+    if (teaching() || location.hash === '#sign-in') open();
+  };
+  addEventListener('hashchange', arrive);
+  arrive();
 })();
 </script>
 <script>

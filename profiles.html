@@ -175,6 +175,8 @@
     .picker h1 { margin: 0 0 1.75rem; font-size: 1.2rem; }
     .picker h1:focus { outline: none; }
 
+    .teacher { padding-bottom: 1rem; text-align: center; color: var(--muted); }
+    .teacher a { color: var(--text); }
     .offline { padding-top: 2rem; text-align: center; color: var(--muted); }
 
     .back { position: absolute; top: 1.6rem; left: max(1.5rem, calc(50% - 320px + 1.5rem)); padding: 0.25rem 0; color: var(--muted); text-decoration: none; }
@@ -333,6 +335,8 @@
     <a href="note-catcher.html?level=5" data-level="5"><span class="word">level</span> <span class="num">5</span></a>
   </nav>
 
+  <p class="page teacher" id="teacher" hidden><strong>teacher mode</strong>: every level is open and nothing here is saved. <a href="index.html">leave</a></p>
+
   <p class="page offline" id="offline" role="status" hidden>Can't reach the online saves right now. You can still play, and it'll catch up later.</p>
 
   <dialog id="animals" aria-labelledby="animals-title">
@@ -428,6 +432,10 @@
     $('animals').showModal();
   });
   $('never-mind').addEventListener('click', () => $('animals').close());
+  if (Players.teacher()) {
+    $('teacher').hidden = false;
+    $('offline').textContent = "Can't reach the online saves right now, so this might not be their latest progress.";
+  }
   show();
   // then whatever has been saved online, from this device or another one
   const catchUp = async () => {

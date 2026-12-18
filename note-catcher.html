@@ -113,6 +113,8 @@
     }
 
     .who img { width: 96px; height: 72px; image-rendering: pixelated; }
+    .wrap main:has(.teacher-tag) { display: flex; align-items: center; gap: 0.7rem; }
+    .teacher-tag { padding: 0.1rem 0.55rem; font-size: 0.7rem; color: var(--text); border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
     .who .name { width: min-content; text-align: left; line-height: 1.3; }   /* a title goes above the name */
 
     .wrap h1 { font-size: 1.2rem; margin: 0.25rem 0 0; }
@@ -1027,6 +1029,13 @@
     const back = document.querySelector('.back');
     back.href = 'profiles.html';
     back.textContent = player ? '← levels' : '← profiles';
+    if (Players.teacher()) {
+      const tag = document.createElement('span');
+      tag.className = 'teacher-tag';
+      tag.textContent = 'teacher mode';
+      tag.title = 'nothing here is saved';
+      document.querySelector('.wrap main').append(tag);
+    }
   }
   const S = {
     vibe: 'puppy', game: 'notes', quality: false, accidentals: false, clef: 'treble', mode: 'letters', bpm: 72, music: true, labels: false, showScores: true, mnemo: {}, midi: false, still: false, wins: 0, scores: [],
@@ -1037,7 +1046,7 @@
   let levelScores = {};   // { 1: [scores], 2: [scores], ... }
   let levelsDone = {};    // { 1: true, ... } once won; kept even if the scores are cleared
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    const saved = JSON.parse(Players.store().getItem(SAVE_KEY) || 'null');
     if (saved && typeof saved === 'object') {
       if (saved.levelScores && typeof saved.levelScores === 'object') levelScores = saved.levelScores;
       if (saved.levelsDone && typeof saved.levelsDone === 'object') levelsDone = saved.levelsDone;
@@ -1085,7 +1094,7 @@
   }
   const save = () => {
     if (level) levelScores[level] = S.scores;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...S, ...aside, levelScores, levelsDone })); } catch (e) {}
+    try { Players.store().setItem(SAVE_KEY, JSON.stringify({ ...S, ...aside, levelScores, levelsDone })); } catch (e) {}
   };
 
   // the sayings for the lines and spaces; any words will do as long as they start with these letters
