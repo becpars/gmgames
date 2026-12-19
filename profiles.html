@@ -11,9 +11,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
   <!-- the ?v= number stops a browser from mixing new pages with old saved files:
        after changing style.css, players.js, avatars.js or levels.js, raise it in every page -->
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="avatars.js?v=2"></script>
-  <script src="players.js?v=2"></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="avatars.js?v=3"></script>
+  <script src="players.js?v=3"></script>
+  <script src="levels.js?v=3"></script>
   <script>
     // Dark unless they've chosen light; set before the page paints (shared by every page on this site)
     document.documentElement.dataset.theme = 'dark';
@@ -254,6 +255,8 @@
       padding-top: 3rem;
     }
 
+    .levels.threes { max-width: 400px; }   /* three in a row */
+
     .levels[data-player="rabbit"] { --v1: #e98aa6; --v2: #f8d4df; --v3: #7a4b3a; }
     .levels[data-player="fox"] { --v1: #4f9a6b; --v2: #dcefd8; --v3: #23432f; }
     .levels[data-player="zebra"]    { --v1: #e0a92e; --v2: #ffe6a3; --v3: #5a3f0a; }
@@ -332,15 +335,7 @@
     <a class="free-play" href="note-catcher.html">free play</a>
   </div>
 
-  <nav class="page levels" id="lobby" aria-label="Levels" hidden>
-    <a href="note-catcher.html?level=1" data-level="1"><span class="word">level</span> <span class="num">1</span></a>
-    <a href="note-catcher.html?level=2" data-level="2"><span class="word">level</span> <span class="num">2</span></a>
-    <a href="note-catcher.html?level=3" data-level="3"><span class="word">level</span> <span class="num">3</span></a>
-    <a href="note-catcher.html?level=4" data-level="4"><span class="word">level</span> <span class="num">4</span></a>
-    <a href="note-catcher.html?level=5" data-level="5"><span class="word">level</span> <span class="num">5</span></a>
-    <a href="note-catcher.html?level=6" data-level="6"><span class="word">level</span> <span class="num">6</span></a>
-    <a href="note-catcher.html?level=7" data-level="7"><span class="word">level</span> <span class="num">7</span></a>
-  </nav>
+  <nav class="page levels" id="lobby" aria-label="Levels" hidden></nav>
 
   <p class="page teacher" id="teacher" hidden><strong>teacher mode</strong>: every level is open and nothing here is saved. <a href="index.html">leave</a></p>
 
@@ -387,20 +382,24 @@
     $('corner').hidden = !p;
     if (!p) return;
     $('lobby').dataset.player = p.id;
-    for (const a of document.querySelectorAll('.levels a')) {
-      const n = +a.dataset.level;
-      const open = Players.isOpen('notecatcher', n);
-      a.classList.toggle('locked', !open);
-      if (open) {
-        a.href = `note-catcher.html?level=${n}`;
-        for (const k of ['role', 'aria-disabled', 'title']) a.removeAttribute(k);
-      } else {
-        a.removeAttribute('href');
+    const numbers = Players.levels(p);
+    $('lobby').classList.toggle('threes', numbers.length < 7);
+    $('lobby').replaceChildren(...numbers.map(n => {
+      const a = document.createElement('a'), word = document.createElement('span'), num = document.createElement('span');
+      word.className = 'word';
+      word.textContent = 'level';
+      num.className = 'num';
+      num.textContent = n;
+      a.append(word, ' ', num);
+      if (Players.isOpen('notecatcher', n)) a.href = `note-catcher.html?level=${n}`;
+      else {
+        a.className = 'locked';
         a.setAttribute('role', 'link');
         a.setAttribute('aria-disabled', 'true');
         a.title = `finish level ${n - 1} first`;
       }
-    }
+      return a;
+    }));
     $('who').replaceChildren(face(p), nameTag(p));
     $('who').setAttribute('aria-label', `${Players.name(p)}, switch player`);
   }

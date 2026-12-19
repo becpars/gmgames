@@ -5,6 +5,7 @@
 // To give one student a different level, copy a line into their section and change it.
 // "sameAs" gives a student all of someone else's levels; any level written out in their own section
 // is used instead of the shared one.
+// Students can have different numbers of levels (at least the 5 from "everyone", and no more than 20).
 // Keep the commas and quote marks, then save and refresh the page.
 //
 //   treble, bass    which notes: a range 'C4-G4', a list 'C4 E4 G4', or a mix 'C4-G4 C5'
@@ -27,6 +28,9 @@
 //   widest          the biggest interval to use: 5 = 2nds to 5ths. Leave it out to go up to 8ves
 //   quality         true = intervals are major, minor or perfect, not just a number
 //
+// "theme" is the one a student starts with, until they pick another:
+// 'puppy', 'turtle', 'space', 'forest', 'fish' or 'season' (the one that changes every month)
+//
 // Anything you leave out is: moving, speed 72, no sharps or flats, letters, notes.
 
 window.Levels = (() => {
@@ -40,6 +44,7 @@ window.Levels = (() => {
     },
 
     rabbit: {
+      theme: 'puppy',
       1: { treble: 'C4-E4', moving: false, speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       2: { bass: 'A3-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       3: { treble: 'C4 G4', bass: 'F3 C4', highlight: 'G4 F3', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
@@ -50,24 +55,30 @@ window.Levels = (() => {
     },
 
     fox: {
+      theme: 'fish',
       1: { treble: 'C4 C5 C6', bass: 'C2 C3 C4', moving: false, speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
-      2: { treble: 'C4-G4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
-      3: { bass: 'F3-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
-      4: { treble: 'C4-F5', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
-      5: { bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
-      6: { treble: 'C4-F5', bass: 'G2-C4', widest: 8, speed: 60, game: 'intervals', noteBubble: true },
-      7: { treble: 'C4-F5', bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      2: { treble: 'C4-G4', bass: 'F3-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
+      3: { treble: 'C4-F5', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      4: { bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      5: { treble: 'C4-F5', bass: 'G2-C4', widest: 8, speed: 60, game: 'intervals', noteBubble: true },
+      6: { treble: 'C4-F5', bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      7: { treble: 'C4-C6', bass: 'C2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
     },
 
     zebra: {
+      theme: 'forest',
       sameAs: 'rabbit',
     },
 
     axolotl: {
-      sameAs: 'fox',   // for levels 4 to 7
+      theme: 'turtle',
       1: { treble: 'C4-G4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       2: { bass: 'F3-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       3: { treble: 'C4 C5 C6', bass: 'C2 C3 C4', moving: false, speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
+      4: { treble: 'C4-F5', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      5: { bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      6: { treble: 'C4-F5', bass: 'G2-C4', widest: 8, speed: 60, game: 'intervals', noteBubble: true },
+      7: { treble: 'C4-F5', bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
     },
   };
 
@@ -121,10 +132,19 @@ window.Levels = (() => {
       widest: Math.max(2, Math.min(8, Number(x.widest) || 8)),
     };
   }
+  function get(player, n) {
+    const own = (player && LEVELS[player.id]) || {}, shared = LEVELS[own.sameAs] || {};
+    return build(own[n]) || build(shared[n]) || build(LEVELS.everyone[n]);
+  }
+  const THEMES = { puppy: 'puppy', turtle: 'hero', space: 'space', forest: 'forest', fish: 'sea', season: 'season' };   // the game's own names
   return {
-    get(player, n) {
-      const own = (player && LEVELS[player.id]) || {}, shared = LEVELS[own.sameAs] || {};
-      return build(own[n]) || build(shared[n]) || build(LEVELS.everyone[n]);
+    get,
+    theme: player => THEMES[((player && LEVELS[player.id]) || {}).theme] || 'puppy',
+    // the numbers of a student's levels: [1, 2, 3, …]
+    list(player) {
+      const numbers = [];
+      while (get(player, numbers.length + 1)) numbers.push(numbers.length + 1);
+      return numbers;
     },
   };
 })();

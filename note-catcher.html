@@ -17,10 +17,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400&family=Noto+Music&display=swap" rel="stylesheet">
   <!-- the ?v= number stops a browser from mixing new pages with old saved files:
        after changing style.css, players.js, avatars.js or levels.js, raise it in every page -->
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="avatars.js?v=2"></script>
-  <script src="players.js?v=2"></script>
-  <script src="levels.js?v=2"></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="avatars.js?v=3"></script>
+  <script src="players.js?v=3"></script>
+  <script src="levels.js?v=3"></script>
   <script>
     // Dark unless they've chosen light; set before the page paints (shared by every page on this site)
     document.documentElement.dataset.theme = 'dark';
@@ -1046,7 +1046,7 @@
     }
   }
   const S = {
-    vibe: 'puppy', game: 'notes', quality: false, accidentals: false, clef: 'treble', mode: 'letters', bpm: 72, music: true, labels: false, showScores: true, mnemo: {}, midi: false, still: false, wins: 0, scores: [],
+    vibe: Levels.theme(player), vibePicked: false, game: 'notes', quality: false, accidentals: false, clef: 'treble', mode: 'letters', bpm: 72, music: true, labels: false, showScores: true, mnemo: {}, midi: false, still: false, wins: 0, scores: [],
     keys: null, nameOnPress: false, highlight: [], noteBubble: false, sayings: false, widest: 8,   // only levels use these (see levels.js)
     pick: { treble: range(28, 40), bass: range(16, 28) },
   };
@@ -1058,7 +1058,11 @@
     if (saved && typeof saved === 'object') {
       if (saved.levelScores && typeof saved.levelScores === 'object') levelScores = saved.levelScores;
       if (saved.levelsDone && typeof saved.levelsDone === 'object') levelsDone = saved.levelsDone;
-      for (const k of ['vibe', 'game', 'clef', 'mode']) if (typeof saved[k] === 'string') S[k] = saved[k];
+      for (const k of ['game', 'clef', 'mode']) if (typeof saved[k] === 'string') S[k] = saved[k];
+      // each student has a theme to start with (levels.js), used until they pick one themselves.
+      // Saves from before that was noted only count as picked if they aren't the puppy everyone had.
+      S.vibePicked = typeof saved.vibePicked === 'boolean' ? saved.vibePicked : !!saved.vibe && saved.vibe !== 'puppy';
+      if (S.vibePicked) S.vibe = saved.vibe;
       for (const k of ['quality', 'accidentals']) if (typeof saved[k] === 'boolean') S[k] = saved[k];
       if (Number.isFinite(saved.bpm)) S.bpm = Math.max(40, Math.min(160, saved.bpm));
       if (typeof saved.music === 'boolean') S.music = saved.music;
@@ -1074,16 +1078,16 @@
       }
     }
   } catch (e) {}
-  if (!VIBES[S.vibe]) S.vibe = 'puppy';
+  if (!VIBES[S.vibe]) S.vibe = Levels.theme(player);
   if (!['treble', 'bass', 'grand'].includes(S.clef)) S.clef = 'treble';
   if (!['letters', 'piano'].includes(S.mode)) S.mode = 'letters';
   if (!['notes', 'intervals'].includes(S.game)) S.game = 'notes';
 
   // the levels, from the home page (note-catcher.html?level=3); levels.js says what's in each one
   const levelNo = new URLSearchParams(location.search).get('level');
-  const levelSettings = Players.levels.includes(+levelNo) && window.Levels ? Levels.get(player, +levelNo) : null;
+  const levelSettings = Players.levels(player).includes(+levelNo) ? Levels.get(player, +levelNo) : null;
   const level = levelSettings ? levelNo : null;
-  const nextLevel = level && Players.levels.includes(+level + 1) ? +level + 1 : null;
+  const nextLevel = level && Players.levels(player).includes(+level + 1) ? +level + 1 : null;
   if (level && !player) location.replace('index.html#sign-in');   // levels are for students who have signed in
   else if (level && !Players.isOpen('notecatcher', +level)) location.replace('profiles.html');   // still locked
   // A level starts the same way every time, and keeps its own high scores. The player's
@@ -2322,7 +2326,7 @@
   // after a level: go to any level that's open, earlier or later
   function showLevels() {
     const nav = $('#pick-level');
-    nav.replaceChildren('levels', ...Players.levels.map(n => {
+    nav.replaceChildren('levels', ...Players.levels(player).map(n => {
       const a = document.createElement('a');
       a.textContent = n;
       a.setAttribute('aria-label', `level ${n}`);
@@ -3307,6 +3311,7 @@
       const b = e.target.closest('button');
       if (!b || S[id] === b.dataset.v) return;
       S[id] = b.dataset.v;
+      if (id === 'vibe') S.vibePicked = true;
       save();
       syncBar();
       if (id === 'clef') { layout(); G.note = null; G.wait = 0.3; buildHelpRows(); }

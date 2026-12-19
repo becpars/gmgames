@@ -13,7 +13,7 @@
 // To change a name or the password, NAMES has to be made again: JSON like
 // {"rabbit":{"name":"…","title":"…"},…}, encrypted with AES-GCM and a PBKDF2 key (see signIn).
 window.Players = (() => {
-  const LEVELS = [1, 2, 3, 4, 5, 6, 7];   // what's in each one is in levels.js
+  const levels = p => window.Levels ? Levels.list(p) : [];   // the numbers of their levels, from levels.js
   // the plain address can't unscramble anything, so move to the secure one
   if (location.protocol === 'http:' && /(^|\.)goodmusic\.games$/.test(location.hostname)) location.protocol = 'https:';
 
@@ -83,7 +83,7 @@ window.Players = (() => {
   try { savesKey = sessionStorage.getItem('savesKey'); } catch (e) {}
   const read = k => { try { return JSON.parse(store().getItem(k)); } catch (e) { return null; } };
   const write = (k, v) => { try { store().setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const doneLevels = p => { const done = (read(`notecatcher:${p.id}`) || {}).levelsDone || {}; return LEVELS.filter(n => done[n]); };
+  const doneLevels = p => { const done = (read(`notecatcher:${p.id}`) || {}).levelsDone || {}; return levels(p).filter(n => done[n]); };
 
   async function ask(path, options = {}) {
     const r = await fetch(SAVES + path, { ...options, headers: { Authorization: `Bearer ${savesKey}`, 'Content-Type': 'application/json' } });
@@ -154,7 +154,7 @@ window.Players = (() => {
   const current = () => signedIn && list.find(p => p.id === chosen) || null;
   return {
     list,
-    levels: LEVELS,
+    levels,
     signIn,
     signedIn: () => signedIn,
     teacher: () => signedIn && teacher,
@@ -199,10 +199,8 @@ window.Players = (() => {
     animalChoices: p => Object.keys(Avatars.ANIMALS).filter(a => a === p.animal || !list.some(q => q.animal === a)),
     // won every level? Then their avatar sparkles and their name gets its title
     finished(p) {
-      try {
-        const done = JSON.parse(store().getItem(`notecatcher:${p.id}`) || 'null').levelsDone;
-        return LEVELS.every(n => done[n]);
-      } catch (e) { return false; }
+      const all = levels(p).length;
+      return all > 0 && doneLevels(p).length === all;
     },
     avatar: p => Avatars.picture(Players.animal(p), Players.outfit(p), Players.finished(p)),
     name: p => Players.finished(p) ? `${p.title} ${p.name}` : p.name,
