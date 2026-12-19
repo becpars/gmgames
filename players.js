@@ -3,7 +3,7 @@
 // separately on this device; their finished levels, outfit and animal are also saved online
 // (see "saved online", below), so those are the same on any device.
 //
-// Teacher mode (goodmusic.games/teacher, same password) plays on a temporary copy of everyone's saves,
+// Teacher mode (goodmusic.games/teacher, or the teacher password at the student sign-in) plays on a temporary copy of everyone's saves,
 // with every level open. Nothing done there reaches the real saves, on this device or online, and the
 // copy is thrown away on signing out or closing the tab.
 //
@@ -11,7 +11,9 @@
 // password (NAMES, below), and typing the password is what unscrambles them. So neither the names
 // nor the password can be read from these files, and neither belongs in a comment here.
 // To change a name or the password, NAMES has to be made again: JSON like
-// {"rabbit":{"name":"…","title":"…"},…}, encrypted with AES-GCM and a PBKDF2 key (see signIn).
+// {"rabbit":{"name":"…","title":"…"},…}, encrypted with AES-GCM and a PBKDF2 key (see unlock).
+// TEACHER holds a copy of the names and of the key that the student password makes, so it has to be
+// made again whenever NAMES is.
 window.Players = (() => {
   const levels = p => window.Levels ? Levels.list(p) : [];   // the numbers of their levels, from levels.js
   // the plain address can't unscramble anything, so move to the secure one
@@ -23,6 +25,12 @@ window.Players = (() => {
     salt: 'azWGgzvH2DskW/RF+s4s+A==',
     iv: 'rQsyT4LuG7vpEQLw',
     data: 'pf2nn2BzHgB4+wdv3Q7HobRNbl7x75ooAY4uGWm1i0bt5otMKvMDBU6ig6fZXEiWte01K6fdz4s0mcg16PlLcwZDgY1wFto5zWHsNV3SZNwnluDnKv/Jt2oDjKpmzGcnnbKaHMXqYOGhiVtd8tLbrIvHLWcbubzN48YJA/F9dOj5tysMflfEZDQOb1P5g+Qw/BUN9Ooiv1bTmxrgxwH7bwkwY8a/ylP3X01F/m5vNnYA0VdQ37lYde+mhF9Fgo5p6ga9vF4UwR+3PZ5PUjyYdh+uvBKFQFY1OBLj3/EY4HUXAXw9USlK7oUsYK1jDcte1Yki/9YOQuGr6Qrl8YpiANa1MyKfK4VaTFgageCl6nU=',
+  };
+  // the same names, and the key to the online saves, scrambled with the teacher password instead
+  const TEACHER = {
+    salt: 'ata+l6jdIx3/MhEfbVqSng==',
+    iv: 'R7qylQDCju92Wcbv',
+    data: 'DETUlm7u49+m73LY7MBUKDMFVvRdwfnDoctPB3hXkrlADMz8w6Kj9EA2cwQYXvGVsu9YN3QLqr/VcfNLmeaUvK4SuUwgvxCCG2jBUbJBNo0L8EGfuhXJMZR9pENjHCAXvJ+dF2EnhOsg3rCddyNTgrSQQRYg2bLp7IvimCjaXJujxhTYFr4kJAgKxaUZ5wwAJPmvYEwr8KvJ+2RYoqUOgulPGE9MM2BZVk9+A9AVPJ0OMRFqsIgvZOVAphFJ6wXip7BznSuqlGebJHOXzXJ762DSYzcp9pinHFoHKL4y8vJ96LZV/jkMsmpI/GNref74IOW3QmxwMAKzpuc60tHonB8n4SA3XUkLi2OCiHlIgKWw06RyFa2d4oKqGAojv/QndcfkQfTmyJFrfwiFFOV5ocnjyFF6wqceQDBckwY0wg4QeLMHXSyWbGbClYB3KQixST8VvZXEFA81oE17+7djKwv6qhJCsyrIIKaxMwxRAv1W+GZjbtqhiI/weXHCv5P0958O8kXikuL19PgwCfER2SFV9pqP1/YSX1Jo5XXnvo8=',
   };
 
   // ---- teacher mode ----
@@ -56,21 +64,33 @@ window.Players = (() => {
   }
   try { if (sessionStorage.getItem('savesKey')) useNames(sessionStorage.getItem('names') || 'x'); } catch (e) {}
 
-  // resolves to true if the password is right (capitals and spaces don't matter)
-  async function signIn(password, asTeacher = false) {
+  // what's scrambled in NAMES or TEACHER, and the spare key the password makes; null if it's the wrong
+  // password (capitals, spaces and apostrophes don't matter)
+  async function unlock(box, password) {
     const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-    const word = new TextEncoder().encode(password.toLowerCase().replace(/\s+/g, ''));
+    const word = new TextEncoder().encode(password.toLowerCase().replace(/[\s'‘’`]+/g, ''));
     const base = await crypto.subtle.importKey('raw', word, 'PBKDF2', false, ['deriveBits']);
-    // the password makes two keys: one to unscramble the names, and one that opens the online saves
-    const keys = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(NAMES.salt), iterations: 600000 }, base, 512));
+    // a password makes two keys: one to unscramble, and for the student password, one that opens the online saves
+    const keys = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(box.salt), iterations: 600000 }, base, 512));
     const key = await crypto.subtle.importKey('raw', keys.slice(0, 32), 'AES-GCM', false, ['decrypt']);
-    let json;
-    try { json = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(NAMES.iv) }, key, bytes(NAMES.data))); }
-    catch (e) { return false; }   // wrong password
+    try {
+      const text = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(box.iv) }, key, bytes(box.data)));
+      return { text, spare: [...keys.slice(32)].map(b => b.toString(16).padStart(2, '0')).join('') };
+    } catch (e) { return null; }
+  }
+
+  // resolves to true if the password is right. The teacher password starts teacher mode wherever it's
+  // typed; with teacherOnly, the student password won't do.
+  async function signIn(password, teacherOnly = false) {
+    const student = teacherOnly ? null : await unlock(NAMES, password);
+    const opened = student || await unlock(TEACHER, password);
+    if (!opened) return false;
+    const inside = student ? null : JSON.parse(opened.text);
+    const json = student ? opened.text : JSON.stringify(inside.names);
     stopTeaching();
-    if (asTeacher) startTeaching();
+    if (!student) startTeaching();
     useNames(json);
-    savesKey = [...keys.slice(32)].map(b => b.toString(16).padStart(2, '0')).join('');
+    savesKey = student ? opened.spare : inside.savesKey;
     try { sessionStorage.setItem('names', json); sessionStorage.setItem('savesKey', savesKey); } catch (e) {}
     return true;
   }
