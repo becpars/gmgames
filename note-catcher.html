@@ -17,10 +17,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400&family=Noto+Music&display=swap" rel="stylesheet">
   <!-- the ?v= number stops a browser from mixing new pages with old saved files:
        after changing style.css, players.js, avatars.js or levels.js, raise it in every page -->
-  <link rel="stylesheet" href="style.css?v=5">
-  <script src="avatars.js?v=5"></script>
-  <script src="players.js?v=5"></script>
-  <script src="levels.js?v=5"></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script src="avatars.js?v=6"></script>
+  <script src="players.js?v=6"></script>
+  <script src="levels.js?v=6"></script>
   <script>
     // Dark unless they've chosen light; set before the page paints (shared by every page on this site)
     document.documentElement.dataset.theme = 'dark';
@@ -499,6 +499,11 @@
       .in-level #win-layer .win-card { box-sizing: border-box; max-width: calc(100% - 1.2rem); }
       .pick-level { gap: 0.3rem; margin-top: 0.7rem; font-size: 0; }   /* just the numbers, so they fit in a row */
       .pick-level a, .pick-level a:hover { flex: 0 1 2.2rem; min-width: 0; height: auto; aspect-ratio: 1; font-size: 1.05rem; }
+    }
+    /* more than eight levels don't fit in one row on a small screen: five and five */
+    @media (max-width: 640px) {
+      .pick-level.many { flex-wrap: wrap; gap: 0.3rem; width: 12.3rem; margin-inline: auto; font-size: 0; }
+      .pick-level.many a, .pick-level.many a:hover { flex: 0 0 2.2rem; height: 2.2rem; font-size: 1.05rem; }
     }
 
     /* in a level, players can only change the theme, moving or still notes, the speed and the music */
@@ -1057,7 +1062,7 @@
   }
   const S = {
     vibe: Levels.theme(player), vibePicked: false, game: 'notes', quality: false, accidentals: false, clef: 'treble', mode: 'letters', bpm: 72, music: true, labels: false, showScores: true, mnemo: {}, midi: false, still: false, wins: 0, scores: [],
-    keys: null, nameOnPress: false, highlight: [], noteBubble: false, sayings: false, widest: 8,   // only levels use these (see levels.js)
+    keys: null, nameOnPress: false, highlight: [], noteBubble: false, sayings: false, widest: 8, fixed: false,   // only levels use these (see levels.js)
     pick: { treble: range(28, 40), bass: range(16, 28) },
   };
   const goodScores = list => Array.isArray(list) ? list.filter(x => x && Number.isFinite(x.bpm) && typeof x.clef === 'string').slice(0, 50) : [];
@@ -2367,6 +2372,7 @@
       if (n === +level) a.setAttribute('aria-current', 'page');
       return a;
     }));
+    nav.classList.toggle('many', Players.levels(player).length > 8);
     nav.hidden = false;
   }
 
@@ -3113,6 +3119,7 @@
   const tempoWord = b => b < 60 ? 'largo' : b < 66 ? 'larghetto' : b < 76 ? 'adagio' : b < 108 ? 'andante' : b < 120 ? 'moderato' : b < 156 ? 'allegro' : 'presto';
 
   const metro = $('#metro'), svg = metro.querySelector('svg'), pend = $('#pend'), weight = $('#weight');
+  if (S.fixed) { metro.title = 'this level has just one speed'; weight.setAttribute('aria-disabled', 'true'); }
   {
     // the scale printed on the face
     let h = '';
@@ -3147,13 +3154,13 @@
   // on the setup card the pendulum waits, still, until a speed is set; then it swings to show it
   let previewOn = false;
   function startPreview() { previewOn = true; previewBeat = 0; }
-  // the speed can only change between games
-  const tempoLocked = () => false;
+  // some levels have just one speed
+  const tempoLocked = () => S.fixed;
   function lockedNudge() {
     metro.classList.remove('nope');
     void metro.offsetWidth;
     metro.classList.add('nope');
-    $('#tempo-word').textContent = 'change me between games';
+    $('#tempo-word').textContent = 'no slowing down!';
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => { metro.classList.remove('nope'); showBpm(); }, 1600);
   }
@@ -3320,6 +3327,7 @@
     $('#acc-opt').hidden = intervals();
     $('main h1').textContent = level ? `Level ${level}` : intervals() ? 'Interval catcher' : 'Note catcher';
     $('.intro').textContent = `Name each ${intervals() ? 'interval' : 'note'} before it floats to the clef. Catch 10 to win!`;
+    $('#motion').hidden = S.fixed;
     document.querySelectorAll('#motion button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'still') === S.still));
     $('#music').classList.toggle('muted', !S.music);
     $('#music').setAttribute('aria-pressed', String(S.music));

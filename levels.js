@@ -13,6 +13,7 @@
 //                   Use both treble and bass to get the grand staff.
 //   moving          false = notes wait for an answer. (Students can switch this.)
 //   speed           beats per minute, 40 to 160
+//   fixed           true = students can't change the speed, or switch between moving and still
 //   sharpsAndFlats  true = some notes get a sharp or flat
 //   answer          'letters' or 'piano'
 //   keys            which piano keys to show. Leave it out to get C3 to C5, plus any keys the
@@ -52,6 +53,9 @@ window.Levels = (() => {
       5: { bass: 'F3-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       6: { treble: 'C4-G4', bass: 'F3-C4', widest: 5, speed: 60, game: 'intervals', noteBubble: true },
       7: { treble: 'C4-G4', bass: 'F3-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
+      8: { treble: 'C4-F5', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      9: { bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      10: { treble: 'C4-F5', bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
     },
 
     fox: {
@@ -64,6 +68,7 @@ window.Levels = (() => {
       6: { treble: 'C4-F5', bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
       7: { treble: 'F5-C6', bass: 'C2-G2', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       8: { treble: 'C4-C6', bass: 'C2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      9: { treble: 'C4-C6', bass: 'C2-C4', speed: 160, fixed: true, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
     },
 
     zebra: {
@@ -80,6 +85,8 @@ window.Levels = (() => {
       5: { bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
       6: { treble: 'C4-F5', bass: 'G2-C4', widest: 8, speed: 60, game: 'intervals', noteBubble: true },
       7: { treble: 'C4-F5', bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      8: { treble: 'F5-C6', bass: 'C2-G2', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
+      9: { treble: 'C4-C6', bass: 'C2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
     },
   };
 
@@ -120,6 +127,7 @@ window.Levels = (() => {
       clef: !pick.bass.length ? 'treble' : !pick.treble.length ? 'bass' : 'grand',
       still: x.moving === false,
       bpm: Math.max(40, Math.min(160, Number(x.speed) || 72)),
+      fixed: !!x.fixed,
       accidentals: !!x.sharpsAndFlats,
       mode: x.answer === 'piano' ? 'piano' : 'letters',
       labels: !!x.keyNames,
