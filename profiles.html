@@ -9,9 +9,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
-  <script src="avatars.js"></script>
-  <script src="players.js"></script>
+  <!-- the ?v= number stops a browser from mixing new pages with old saved files:
+       after changing style.css, players.js, avatars.js or levels.js, raise it in every page -->
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="avatars.js?v=2"></script>
+  <script src="players.js?v=2"></script>
   <script>
     // Dark unless they've chosen light; set before the page paints (shared by every page on this site)
     document.documentElement.dataset.theme = 'dark';
