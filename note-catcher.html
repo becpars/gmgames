@@ -485,6 +485,13 @@
     .in-level #win-layer h2 { font-size: 1.7rem; }
     .in-level #win-layer p { margin-bottom: 0.6rem; }
     #again { vertical-align: middle; }
+
+    /* after the very last level: a title, then free play or another go at any level */
+    .finale .mind { font-size: 3rem; line-height: 1.1; }
+    #win-layer .finale p.until { margin: -0.4rem 0 0.7rem; font-size: 0.35rem; color: #6b6675; }
+    .finale .next-level { margin: 0; }
+    #win-layer .finale p.or { margin: 0.6rem 0 0; font-size: 0.95rem; }
+    .finale .pick-level { margin-top: 0.5rem; }
     @media (max-width: 520px) {
       .in-level #win-layer .win-card { padding: 0.6rem 0.8rem 0.8rem; }
       .in-level #win-layer h2 { font-size: 1.45rem; }
@@ -848,10 +855,13 @@
           </div>
           <div class="overlay" id="win-layer" hidden>
             <div class="win-card">
+              <div class="mind" id="win-mind" aria-hidden="true" hidden>🤯</div>
               <h2 id="win-title">you did it!</h2>
               <p id="win-text">10 notes caught</p>
+              <p class="until" id="win-until" hidden>until Rebecca makes you some more levels</p>
               <button class="big round" type="button" id="again" aria-label="Play again" title="play again">↻</button>
               <a class="next-level" id="next-level" hidden></a>
+              <p class="or" id="win-or" hidden>or improve your high scores</p>
               <nav class="pick-level" id="pick-level" aria-label="Choose a level" hidden></nav>
             </div>
           </div>
@@ -2319,8 +2329,25 @@
     $('#win-text').textContent = `${GOAL} ${intervals() ? 'intervals' : 'notes'}${entry.still ? '' : ` at ${entry.bpm} bpm`} in ${clock$(G.time)}` + (G.mistakes ? '' : ' · ✨ no mistakes');
     $('#next-level').hidden = !nextLevel;
     if (level) showLevels();
+    if (level && player && !nextLevel) finale();
     $('#win-layer').hidden = false;
     if (level && player && !G.mistakes) prizeSoon();
+  }
+
+  // that was the last level there is!
+  function finale() {
+    document.querySelector('#win-layer .win-card').classList.add('finale');
+    for (const id of ['#win-mind', '#win-until', '#win-or']) $(id).hidden = false;
+    $('#win-title').textContent = 'you beat all your levels!';
+    const title = document.createElement('i');
+    title.textContent = player.title;
+    $('#win-text').replaceChildren('You have been bequeathed the title ', title);
+    $('#again').hidden = true;   // this level is one of the choices below
+    const free = $('#next-level');
+    free.href = 'note-catcher.html';
+    free.textContent = 'free play';
+    free.hidden = false;
+    $('#pick-level').firstChild.remove();   // the word "levels"
   }
 
   // after a level: go to any level that's open, earlier or later
