@@ -62,7 +62,8 @@ window.Levels = (() => {
       4: { bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
       5: { treble: 'C4-F5', bass: 'G2-C4', widest: 8, speed: 60, game: 'intervals', noteBubble: true },
       6: { treble: 'C4-F5', bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
-      7: { treble: 'C4-C6', bass: 'C2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      7: { treble: 'F5-C6', bass: 'C2-G2', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
+      8: { treble: 'C4-C6', bass: 'C2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
     },
 
     zebra: {
