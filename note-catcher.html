@@ -2338,10 +2338,10 @@
   function finale() {
     document.querySelector('#win-layer .win-card').classList.add('finale');
     for (const id of ['#win-mind', '#win-until', '#win-or']) $(id).hidden = false;
-    $('#win-title').textContent = 'you beat all your levels!';
+    $('#win-title').textContent = 'You beat all your levels!';
     const title = document.createElement('i');
     title.textContent = player.title;
-    $('#win-text').replaceChildren('You have been bequeathed the title ', title);
+    $('#win-text').replaceChildren('You shall be honored with the title ', title);
     $('#again').hidden = true;   // this level is one of the choices below
     const free = $('#next-level');
     free.href = 'note-catcher.html';
