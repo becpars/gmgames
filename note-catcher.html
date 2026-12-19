@@ -918,6 +918,8 @@
                 <button type="button" id="stuck-still">still mode</button>
                 <a id="stuck-back">practicing on the previous level</a>
                 <button class="no-thanks" type="button" id="stuck-no">no thanks, let me try again!</button>
+                <button type="button" id="stuck-sure">yes</button>
+                <button type="button" id="stuck-unsure">no</button>
               </div>
             </div>
           </div>
@@ -2323,7 +2325,7 @@
       if (btn) btn.classList.add('wrong');
       flash(btn, 'nope');
       n.wrong = (n.wrong || 0) + 1;
-      if (n.wrong === 3) offerHelp();
+      if (n.wrong % 3 === 0) offerHelp(n.declined);
     }
   }
 
@@ -3452,13 +3454,17 @@
     setStill(b.dataset.v === 'still');
   });
   function setStill(still) {
-    S.still = still;
+    S.still = stillChosen = still;
+    if (still) tried.still = true;
     setBpm(musicBpm());
     save();
     syncBar();
     placeMetronome();
     // a sliding note glides to the middle; a still one slides on from there
   }
+
+  // what they've tried in this game to make it easier (see offerHelp), and whether still mode was their own choice
+  let tried = { slow: false, still: false }, stillChosen = S.still && !level;
 
   // ---------------------------------------------------------------------------
   // start, pause, play again
@@ -3471,7 +3477,11 @@
     setRunning(!on);
     $('#pause').textContent = on ? '▶' : '❚❚';
     $('#pause').setAttribute('aria-label', on ? 'Keep going' : 'Pause');
-    if (!on) { $('#stuck-layer').hidden = true; showHow(false); }
+    if (!on) {
+      if (shown('#stuck-layer') && G.note) G.note.declined = true;   // they'd rather keep trying
+      $('#stuck-layer').hidden = true;
+      showHow(false);
+    }
     $('#pause-layer').hidden = !on || shown('#restart-layer') || shown('#stuck-layer');
   }
 
@@ -3497,28 +3507,52 @@
     G.time = 0;
     G.minBpm = S.bpm;
     G.wait = 0.4;
+    tried = { slow: false, still: false };
     $('#setup-layer').hidden = true;
     $('#pause').hidden = false;
     setRunning(true);
   }
 
-  // three wrong guesses on the same note: stop and offer some ways to make it easier (only the ones there are)
-  function offerHelp() {
-    const choices = { '#stuck-slow': !S.still && !S.fixed && S.bpm > MARKS[0], '#stuck-still': !S.still && !S.fixed, '#stuck-back': +level > 1 };
+  // every three wrong guesses on the same note: stop and offer some ways to make it easier, but only the
+  // ones there are, and that they haven't tried in this game. Three more wrong straight after "no thanks"
+  // gets "are you sure?", and a yes to that means no more offers until they open the page again.
+  let noMoreOffers = false;
+  function offerHelp(declined) {
+    if (noMoreOffers) return;
+    const choices = {
+      // in still mode, slowing down sets the notes moving again (not if the level itself is a still one)
+      '#stuck-slow': !S.fixed && !tried.slow && S.bpm > MARKS[0] && (!S.still || stillChosen),
+      '#stuck-still': !S.fixed && !tried.still && !S.still,
+      '#stuck-back': +level > 1,
+    };
     if (!Object.values(choices).some(Boolean)) return;
+    if (declined) for (const id in choices) choices[id] = false;
+    Object.assign(choices, { '#stuck-no': !declined, '#stuck-sure': !!declined, '#stuck-unsure': !!declined });
     for (const [id, on] of Object.entries(choices)) $(id).hidden = !on;
-    if (choices['#stuck-back']) $('#stuck-back').href = `note-catcher.html?level=${level - 1}`;
+    $('#stuck-title').textContent = declined ? 'Are you sure?' : 'Do you want to try…';
+    if (+level > 1) $('#stuck-back').href = `note-catcher.html?level=${level - 1}`;
     $('#stuck-layer').hidden = false;
     pause(true);
   }
   $('#stuck-slow').addEventListener('click', () => {   // the game waits, with its ▶ button, while they change the speed
     $('#stuck-layer').hidden = true;
+    tried.slow = true;
+    if (G.note) G.note.declined = false;
+    if (S.still) setStill(false);
     pause(true);
     showHow(true);
     blur();
   });
-  $('#stuck-still').addEventListener('click', () => { setStill(true); pause(false); blur(); });
+  $('#stuck-still').addEventListener('click', () => {
+    $('#stuck-layer').hidden = true;
+    if (G.note) G.note.declined = false;
+    setStill(true);
+    pause(false);
+    blur();
+  });
   $('#stuck-no').addEventListener('click', () => { pause(false); blur(); });
+  $('#stuck-sure').addEventListener('click', () => { noMoreOffers = true; pause(false); blur(); });
+  $('#stuck-unsure').addEventListener('click', () => { offerHelp(); blur(); });
 
   let pausedBeforeAsk = false;
   function askRestart() {
