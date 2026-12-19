@@ -242,11 +242,13 @@
     }
 
 
-    /* levels 1 to 5, round like the letter buttons in the game, in the player's colours */
+    /* the levels, round like the letter buttons in the game, in the player's colours */
     .levels {
       display: flex;
+      flex-wrap: wrap;
       justify-content: center;
-      gap: 1.25rem;
+      max-width: 520px;   /* four in a row, then three */
+      gap: 1.5rem 1.25rem;
       padding-top: 3rem;
     }
 
@@ -256,7 +258,7 @@
     .levels[data-player="axolotl"] { --v1: #2a9fd0; --v2: #d4f1fa; --v3: #0f3a57; }
 
     .levels a {
-      flex: 0 1 100px;
+      flex: 0 0 100px;
       min-width: 0;
       aspect-ratio: 1;
       position: relative;
@@ -302,7 +304,8 @@
     .levels a:focus-visible { outline: 3px solid var(--text); outline-offset: 7px; }
 
     @media (max-width: 520px) {
-      .levels { gap: 0.6rem; }
+      .levels { gap: 1.1rem 0.8rem; }
+      .levels a { flex: 0 0 min(84px, calc((100% - 2.4rem) / 4)); }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -333,6 +336,8 @@
     <a href="note-catcher.html?level=3" data-level="3"><span class="word">level</span> <span class="num">3</span></a>
     <a href="note-catcher.html?level=4" data-level="4"><span class="word">level</span> <span class="num">4</span></a>
     <a href="note-catcher.html?level=5" data-level="5"><span class="word">level</span> <span class="num">5</span></a>
+    <a href="note-catcher.html?level=6" data-level="6"><span class="word">level</span> <span class="num">6</span></a>
+    <a href="note-catcher.html?level=7" data-level="7"><span class="word">level</span> <span class="num">7</span></a>
   </nav>
 
   <p class="page teacher" id="teacher" hidden><strong>teacher mode</strong>: every level is open and nothing here is saved. <a href="index.html">leave</a></p>

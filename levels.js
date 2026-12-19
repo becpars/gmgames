@@ -24,6 +24,7 @@
 //   sayings         true = the sayings for the lines and spaces ("All Cows Eat Grass") are in the bubble,
 //                   and "help!" hops through them like in free play
 //   game            'notes' or 'intervals'
+//   widest          the biggest interval to use: 5 = 2nds to 5ths. Leave it out to go up to 8ves
 //   quality         true = intervals are major, minor or perfect, not just a number
 //
 // Anything you leave out is: moving, speed 72, no sharps or flats, letters, notes.
@@ -44,6 +45,8 @@ window.Levels = (() => {
       3: { treble: 'C4 G4', bass: 'F3 C4', highlight: 'G4 F3', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       4: { treble: 'C4-G4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       5: { bass: 'F3-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
+      6: { treble: 'C4-G4', bass: 'F3-C4', widest: 5, speed: 60, game: 'intervals', noteBubble: true },
+      7: { treble: 'C4-G4', bass: 'F3-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
     },
 
     fox: {
@@ -52,6 +55,8 @@ window.Levels = (() => {
       3: { bass: 'F3-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       4: { treble: 'C4-F5', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
       5: { bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
+      6: { treble: 'C4-F5', bass: 'G2-C4', widest: 8, speed: 60, game: 'intervals', noteBubble: true },
+      7: { treble: 'C4-F5', bass: 'G2-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true, sayings: true },
     },
 
     zebra: {
@@ -59,7 +64,7 @@ window.Levels = (() => {
     },
 
     axolotl: {
-      sameAs: 'fox',   // for levels 4 and 5
+      sameAs: 'fox',   // for levels 4 to 7
       1: { treble: 'C4-G4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       2: { bass: 'F3-C4', speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
       3: { treble: 'C4 C5 C6', bass: 'C2 C3 C4', moving: false, speed: 60, answer: 'piano', nameOnPress: true, noteBubble: true },
@@ -113,6 +118,7 @@ window.Levels = (() => {
       sayings: !!x.sayings,
       game: x.game === 'intervals' ? 'intervals' : 'notes',
       quality: !!x.quality,
+      widest: Math.max(2, Math.min(8, Number(x.widest) || 8)),
     };
   }
   return {

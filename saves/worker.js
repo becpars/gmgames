@@ -8,12 +8,13 @@
 // made from the sign-in password, and only a fingerprint of that key is stored (the ACCESS_HASH secret).
 
 const STUDENTS = ['rabbit', 'fox', 'zebra', 'axolotl'];
+const MAX_LEVEL = 20;   // plenty of room for more levels later
 const MAX_BODY = 2048;
 const isWord = w => typeof w === 'string' && /^[a-z]{1,20}$/.test(w);
 
 // levels are kept as one number, a bit for each, so that adding one can never lose another
 const toBits = levels => levels.reduce((bits, n) => bits | 1 << (n - 1), 0);
-const toLevels = bits => [1, 2, 3, 4, 5].filter(n => bits & 1 << (n - 1));
+const toLevels = bits => Array.from({ length: MAX_LEVEL }, (_, i) => i + 1).filter(n => bits & 1 << (n - 1));
 const toSave = row => ({ levels: toLevels(row.levels), outfit: row.outfit === null ? null : JSON.parse(row.outfit), animal: row.animal });
 
 async function allowed(request, env) {
@@ -27,7 +28,7 @@ async function allowed(request, env) {
 function checked(change) {
   if (!change || typeof change !== 'object') return null;
   const { levels = [], outfit = null, animal = null } = change;
-  if (!Array.isArray(levels) || !levels.every(n => Number.isInteger(n) && n >= 1 && n <= 5)) return null;
+  if (!Array.isArray(levels) || !levels.every(n => Number.isInteger(n) && n >= 1 && n <= MAX_LEVEL)) return null;
   if (outfit !== null && !(Array.isArray(outfit) && outfit.length <= 12 && outfit.every(isWord))) return null;
   if (animal !== null && !isWord(animal)) return null;
   return { levels, outfit, animal };
